@@ -1,194 +1,208 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Taiwan Government Holiday Calendar API</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-        
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 10px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-            padding: 40px;
-        }
-        
-        h1 {
-            color: #667eea;
-            margin-bottom: 10px;
-            font-size: 2.5em;
-        }
-        
-        .subtitle {
-            color: #666;
-            margin-bottom: 30px;
-            font-size: 1.1em;
-        }
-        
-        .section {
-            margin: 30px 0;
-        }
-        
-        h2 {
-            color: #764ba2;
-            margin: 25px 0 15px 0;
-            border-bottom: 2px solid #667eea;
-            padding-bottom: 10px;
-        }
-        
-        .endpoint {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 5px;
-            margin: 15px 0;
-            border-left: 4px solid #667eea;
-        }
-        
-        .endpoint-url {
-            font-family: 'Courier New', monospace;
-            color: #e83e8c;
-            font-weight: bold;
-            word-break: break-all;
-        }
-        
-        .code-block {
-            background: #2d3748;
-            color: #e2e8f0;
-            padding: 20px;
-            border-radius: 5px;
-            overflow-x: auto;
-            margin: 15px 0;
-            font-family: 'Courier New', monospace;
-            font-size: 0.9em;
-        }
-        
-        .feature-list {
-            list-style: none;
-            padding: 0;
-        }
-        
-        .feature-list li {
-            padding: 10px 0;
-            padding-left: 30px;
-            position: relative;
-        }
-        
-        .feature-list li:before {
-            content: "✓";
-            position: absolute;
-            left: 0;
-            color: #667eea;
-            font-weight: bold;
-            font-size: 1.2em;
-        }
-        
-        .footer {
-            margin-top: 40px;
-            padding-top: 20px;
-            border-top: 1px solid #ddd;
-            text-align: center;
-            color: #666;
-        }
-        
-        a {
-            color: #667eea;
-            text-decoration: none;
-        }
-        
-        a:hover {
-            text-decoration: underline;
-        }
-        
-        .badge {
-            display: inline-block;
-            padding: 3px 8px;
-            background: #667eea;
-            color: white;
-            border-radius: 3px;
-            font-size: 0.85em;
-            margin-left: 10px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣政府行事曆 API</title>
+<meta name="description" content="以 JSON 提供台灣政府行政機關辦公日曆表：國定假日、補假與補班日，每月自動更新，免費使用。">
+<meta name="theme-color" content="#0b5c45">
+<link rel="preload" href="fonts/noto-serif-tc-900-subset.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* 標題字型只含目前用到的字；新增標題用字時需重新產生子集，缺字會退回系統字型 */
+@font-face { font-family: "Cal Serif"; src: url(fonts/noto-serif-tc-900-subset.woff2) format("woff2"); font-weight: 900; font-display: swap; }
+@font-face { font-family: "Cal Digits"; src: url(fonts/abril-fatface-digits.woff2) format("woff2"); font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --green: #0b5c45;
+  --red: #c2182f;
+  --ink: #14251f;
+  --muted: #4d6059;
+  --paper: #fff;
+  --page: #f1f6f3;
+  --line: #c9d8d0;
+  --today: var(--green);
+  --serif: "Cal Serif", "Noto Serif TC", "Songti TC", serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { font: 1rem/1.7 "Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: var(--ink); background: var(--page); }
+::selection { background: var(--green); color: #fff; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+a { color: var(--green); text-underline-offset: .25em; }
+a:hover { text-decoration-thickness: 2px; }
+button, select { font: inherit; color: inherit; cursor: pointer; }
+h1, h2 { font-family: var(--serif); font-weight: 900; line-height: 1.25; text-wrap: balance; }
+h2 { font-size: clamp(1.75rem, 3.5vw, 2.5rem); }
+code, pre { font-family: var(--mono); font-size: .875rem; }
+.wrap { width: min(1160px, 100% - 2.5rem); margin-inline: auto; }
+section { padding-block: clamp(3rem, 7vw, 5.5rem) 0; }
+
+/* 今日：整個色塊的顏色就是答案，綠色上班、紅色放假 */
+.today { background: var(--today); color: #fff; }
+.today.off { --today: var(--red); }
+.today a { color: #fff; }
+.today :focus-visible { outline-color: #fff; }
+.today ::selection { background: #fff; color: var(--ink); }
+.bar { display: flex; justify-content: space-between; gap: 1rem; padding-block: 1.25rem; }
+.bar nav { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.bar b { white-space: nowrap; }
+.hero { display: grid; grid-template-columns: 1fr minmax(280px, 370px); gap: 3rem clamp(2rem, 7vw, 6rem); align-items: center; padding-block: clamp(1.5rem, 4vw, 3rem) clamp(3rem, 6vw, 5rem); }
+h1 { font-size: clamp(2.5rem, 6vw, 4.75rem); line-height: 1.15; }
+.hero p { max-width: 34em; margin-top: 1.25rem; font-size: 1.125rem; }
+.get { display: flex; align-items: center; margin-top: 2rem; background: #fff; color: var(--ink); border-radius: 4px; }
+.get code { flex: 1; min-width: 0; padding: .9rem 1rem; overflow-wrap: anywhere; }
+.copy { flex: none; min-height: 44px; padding: .4rem 1rem; border: 0; background: none; color: var(--green); font-weight: 700; }
+.copy:hover { text-decoration: underline; text-underline-offset: .25em; }
+.get .copy { color: var(--today); }
+.get .copy:focus-visible { outline-color: var(--ink); outline-offset: -4px; }
+
+.pad { position: relative; }
+.sheet { background: var(--paper); color: var(--today); text-align: center; padding: 1rem 1.25rem 1.5rem; border-top: 14px solid var(--ink); box-shadow: 0 18px 36px -14px rgb(0 0 0 / .45); }
+.sheet .ym { display: flex; justify-content: space-between; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sheet .num { font: 400 clamp(10rem, 22vw, 14.5rem)/1 "Cal Digits", "Cal Serif", serif; letter-spacing: -.03em; }
+.sheet .note { font: 900 1.75rem/1.3 var(--serif); border-top: 2px solid; padding-top: .9rem; }
+.sheet .next { color: var(--ink); font-size: .95rem; margin-top: .4rem; min-height: 1.7em; }
+.tear { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; animation: tear 1.1s .35s cubic-bezier(.16, 1, .3, 1) forwards; }
+@keyframes tear { 30% { transform: rotate(5deg); opacity: 1; } to { transform: translateY(45%) rotate(24deg); opacity: 0; visibility: hidden; } }
+
+/* 整年月曆 */
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem 2rem; }
+.head label { font-weight: 700; }
+select { min-height: 44px; margin-left: .5rem; padding: 0 .75rem; background: var(--paper); border: 1px solid var(--muted); border-radius: 4px; font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1rem; padding: 0; list-style: none; font-size: .925rem; }
+.legend .d { display: inline-grid; width: 1.9rem; height: 1.9rem; margin-right: .4rem; }
+.year { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 2.5rem; margin-top: 2rem; align-items: start; }
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2.25rem 2rem; min-height: 20rem; }
+.month h3 { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: .35rem; margin-bottom: .35rem; border-bottom: 2px solid var(--ink); font: 900 1.25rem/1.3 var(--serif); }
+.month h3 a { font: 400 .8125rem var(--mono); }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.grid span { font-size: .8125rem; color: var(--muted); }
+.d { place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 1.5px solid transparent; border-radius: 3px; background: none; font-size: .925rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.d.off { color: var(--red); }
+.d.special { background: var(--red); color: #fff; font-weight: 700; }
+.d.makeup { border-color: var(--ink); font-weight: 700; }
+button.d:hover { box-shadow: inset 0 0 0 2px var(--green); }
+button.d[aria-pressed=true] { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink); }
+.pick { position: sticky; top: 1.5rem; padding: 1.25rem; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
+.pick strong { display: block; font: 900 1.375rem/1.35 var(--serif); }
+.pick.off strong { color: var(--red); }
+.pick pre { margin-block: .9rem; font-size: .8125rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pick a { font: .8125rem var(--mono); overflow-wrap: anywhere; }
+.error { grid-column: 1 / -1; }
+
+/* 文件 */
+.rows { margin-top: 1.5rem; border-top: 2px solid var(--ink); }
+.rows > div { display: grid; grid-template-columns: 13rem minmax(0, 1fr) auto; gap: .25rem 1.5rem; align-items: center; padding-block: .8rem; border-bottom: 1px solid var(--line); }
+.rows dt { font-weight: 700; }
+.rows dd { overflow-wrap: anywhere; }
+.fields > div { grid-template-columns: 13rem minmax(0, 1fr); }
+.fields code { font-size: .95rem; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; margin-top: 1.5rem; }
+.two h3 { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 1rem; }
+.two pre { padding: 1.25rem; overflow-x: auto; background: var(--ink); color: #e6f0eb; border-radius: 4px; line-height: 1.75; }
+footer { margin-top: clamp(4rem, 8vw, 6rem); padding-block: 2.5rem; background: var(--ink); color: #dbe7e1; }
+footer a { color: #fff; }
+footer h2 { font-size: 1.5rem; color: #fff; }
+footer p { max-width: 46em; margin-top: .75rem; }
+footer :focus-visible { outline-color: #fff; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .pad { width: min(100%, 370px); }
+  .year { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .pick { bottom: .75rem; top: auto; padding: .8rem 1rem; box-shadow: 0 8px 24px -8px rgb(0 0 0 / .35); }
+  .pick pre { display: none; }
+  .two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .bar { flex-direction: column; gap: .25rem; }
+  .months { grid-template-columns: minmax(0, 1fr); }
+  .rows > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .rows dt { grid-column: 1 / -1; }
+  .fields > div { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .tear { display: none; }
+}
+</style>
 </head>
 <body>
-    <div class="container">
-        <h1>🇹🇼 Taiwan Government Holiday Calendar API</h1>
-        <p class="subtitle">自動更新的台灣政府行事曆 API</p>
-        
-        <div class="section">
-            <h2>📋 功能特色</h2>
-            <ul class="feature-list">
-                <li>自動從政府資料開放平台抓取所有可用年度的行事曆</li>
-                <li>智慧過濾：排除 Google 專用版本，優先使用修正版</li>
-                <li>自動轉換為 JSON 格式，按年月分檔</li>
-                <li>每月自動更新，確保資料最新</li>
-                <li>完全開源且免費使用</li>
-            </ul>
+<header class="today" id="today">
+  <div class="wrap">
+    <div class="bar">
+      <b>台灣政府行事曆 API</b>
+      <nav aria-label="主要導覽">
+        <a href="#calendar">月曆</a>
+        <a href="#endpoints">端點</a>
+        <a href="#fields">欄位</a>
+        <a href="https://github.com/allen0099/taiwan-calendar">GitHub</a>
+      </nav>
+    </div>
+    <div class="hero">
+      <div>
+        <h1>台灣哪天放假，<br>一個請求就知道。</h1>
+        <p>把政府行政機關辦公日曆表轉成 JSON，包含國定假日、補假與補班日。每月自動更新，免費使用。</p>
+        <div class="get"><code id="heroUrl">https://allen0099.github.io/taiwan-calendar/index.json</code><button class="copy" data-copy="heroUrl">複製</button></div>
+      </div>
+      <div class="pad" id="pad">
+        <div class="sheet">
+          <div class="ym"><span id="tYm"></span><span id="tWd"></span></div>
+          <div class="num" id="tNum">&nbsp;</div>
+          <div class="note" id="tNote">今天</div>
+          <div class="next" id="tNext"></div>
         </div>
-        
-        <div class="section">
-            <h2>🚀 API 端點</h2>
-            
-            <div class="endpoint">
-                <h3>取得可用的行事曆列表 <span class="badge">GET</span></h3>
-                <p class="endpoint-url" id="indexUrl">Loading...</p>
-            </div>
-            
-            <div class="endpoint">
-                <h3>取得特定月份行事曆 <span class="badge">GET</span></h3>
-                <p class="endpoint-url" id="monthUrl">Loading...</p>
-                <p style="margin-top: 10px; color: #666; font-size: 0.9em;">範例: /2025/10.json</p>
-            </div>
-            
-            <div class="endpoint">
-                <h3>取得整年份行事曆 <span class="badge">GET</span></h3>
-                <p class="endpoint-url" id="yearUrl">Loading...</p>
-                <p style="margin-top: 10px; color: #666; font-size: 0.9em;">範例: /2025/all.json</p>
-            </div>
-        </div>
-        
-        <div class="section">
-            <h2>📖 使用範例</h2>
-            <p>使用 JavaScript Fetch API 取得資料:</p>
-            <div class="code-block">
-<pre>// 取得可用的行事曆列表
-fetch('<span id="apiBase">Loading...</span>/index.json')
-  .then(res => res.json())
-  .then(data => console.log(data));
+      </div>
+    </div>
+  </div>
+</header>
 
-// 取得 2025 年 10 月的行事曆
-fetch('<span id="apiBase2">Loading...</span>/2025/10.json')
-  .then(res => res.json())
-  .then(data => console.log(data));
+<main class="wrap">
+  <section id="calendar">
+    <div class="head">
+      <h2>整年月曆</h2>
+      <label>年度<select id="yearSel" disabled><option>載入中</option></select></label>
+    </div>
+    <ul class="legend">
+      <li><span class="d special">1</span>國定假日、補假</li>
+      <li><span class="d off">1</span>一般週末</li>
+      <li><span class="d makeup">1</span>週末補班</li>
+    </ul>
+    <div class="year">
+      <div class="months" id="months"><p class="error">月曆載入中…</p></div>
+      <aside class="pick" id="pick" aria-live="polite"><strong>點選日期</strong>查看該日的 JSON 資料</aside>
+    </div>
+    <noscript><p>月曆需要 JavaScript。資料可直接從下方端點取得。</p></noscript>
+  </section>
 
-// 取得 2025 年整年的行事曆
-fetch('<span id="apiBase3">Loading...</span>/2025/all.json')
-  .then(res => res.json())
-  .then(data => console.log(data));</pre>
-            </div>
-        </div>
-        
-        <div class="section">
-            <h2>📝 回應格式</h2>
-            <h3 style="font-size: 1.1em; margin: 15px 0 10px 0;">月份資料格式</h3>
-            <div class="code-block">
-<pre>{
+  <section id="endpoints">
+    <h2>端點</h2>
+    <dl class="rows">
+      <div><dt>所有可用的年月</dt><dd><code id="u1" data-path="index.json">https://allen0099.github.io/taiwan-calendar/index.json</code></dd><button class="copy" data-copy="u1" aria-label="複製索引網址">複製</button></div>
+      <div><dt>單一月份</dt><dd><code id="u2" data-path="2025/10.json">https://allen0099.github.io/taiwan-calendar/2025/10.json</code></dd><button class="copy" data-copy="u2" aria-label="複製月份網址">複製</button></div>
+      <div><dt>整年</dt><dd><code id="u3" data-path="2025/all.json">https://allen0099.github.io/taiwan-calendar/2025/all.json</code></dd><button class="copy" data-copy="u3" aria-label="複製整年網址">複製</button></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>用法與回應格式</h2>
+    <div class="two">
+      <div>
+        <h3>查某一天是否放假<button class="copy" data-copy="ex">複製</button></h3>
+<pre tabindex="0"><code id="ex">const res = await fetch(
+  '<span data-path="2025/10.json">https://allen0099.github.io/taiwan-calendar/2025/10.json</span>'
+);
+const { holidays } = await res.json();
+
+const day = holidays.find(d => d.date === '20251010');
+console.log(day.isHoliday, day.name);
+// true '國慶日'</code></pre>
+      </div>
+      <div>
+        <h3>單一月份</h3>
+<pre tabindex="0"><code>{
   "year": 2025,
   "month": 10,
   "holidays": [
@@ -201,69 +215,186 @@ fetch('<span id="apiBase3">Loading...</span>/2025/all.json')
       "description": "國慶日"
     }
   ],
-  "generatedAt": "2024-10-07T12:00:00.000Z"
-}</pre>
-            </div>
-            
-            <h3 style="font-size: 1.1em; margin: 15px 0 10px 0;">年度資料格式</h3>
-            <div class="code-block">
-<pre>{
-  "year": 2025,
-  "months": [
-    {
-      "month": 1,
-      "holidays": [
-        {
-          "date": "20250101",
-          "name": "開國紀念日",
-          "isHoliday": true,
-          "isWeekend": false,
-          "isSpecialHoliday": true,
-          "description": "開國紀念日"
-        }
-      ]
-    }
-  ],
-  "generatedAt": "2024-10-07T12:00:00.000Z"
-}</pre>
-            </div>
-        </div>
-        
-        <div class="footer">
-            <p><strong>📄 資料授權</strong></p>
-            <p style="margin: 10px 0; line-height: 1.8;">
-                <strong>資料來源：</strong>行政院人事行政總處<br>
-                此開放資料依 <a href="https://data.gov.tw/license" target="_blank">政府資料開放授權條款 (Open Government Data License)</a> 進行公眾釋出<br>
-                本授權條款與 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">創用CC授權 姓名標示 4.0 國際版本</a> 相容
-            </p>
-            <p style="margin-top: 15px;">資料集: <a href="https://data.gov.tw/dataset/14718" target="_blank">中華民國政府行政機關辦公日曆表</a></p>
-            <p style="margin-top: 10px;">
-                程式碼授權: MIT License | 
-                資料授權: 政府資料開放授權條款
-            </p>
-            <p>本專案為開源專案，歡迎到 <a href="#" id="githubLink">GitHub</a> 查看原始碼</p>
-            <p style="margin-top: 10px; font-size: 0.9em;">⚠️ 本 API 資料僅供參考，正式資料請以<a href="https://www.dgpa.gov.tw/" target="_blank">行政院人事行政總處</a>公告為準</p>
-            <p style="font-size: 0.85em; color: #999;">📊 資料涵蓋：2017 至今</p>
-        </div>
+  "generatedAt": "2025-11-01T00:00:00.000Z"
+}</code></pre>
+      </div>
     </div>
-    
-    <script>
-        // 自動填入當前網站的 URL
-        const baseUrl = window.location.origin + window.location.pathname.replace(/\/$/, '');
-        document.getElementById('indexUrl').textContent = baseUrl + '/index.json';
-        document.getElementById('monthUrl').textContent = baseUrl + '/YYYY/MM.json';
-        document.getElementById('yearUrl').textContent = baseUrl + '/YYYY/all.json';
-        document.getElementById('apiBase').textContent = baseUrl;
-        document.getElementById('apiBase2').textContent = baseUrl;
-        document.getElementById('apiBase3').textContent = baseUrl;
-        
-        // 嘗試推測 GitHub repo 連結
-        if (window.location.hostname.includes('github.io')) {
-            const parts = window.location.pathname.split('/').filter(p => p);
-            const repo = parts[0];
-            const username = window.location.hostname.split('.')[0];
-            document.getElementById('githubLink').href = `https://github.com/${username}/${repo}`;
-        }
-    </script>
+    <p style="margin-top:1rem">整年檔把各月份放在 <code>months</code> 陣列，每個元素有 <code>month</code> 與 <code>holidays</code>。<code>holidays</code> 包含該月每一天，不只放假日。</p>
+  </section>
+
+  <section id="fields">
+    <h2>欄位說明</h2>
+    <dl class="rows fields">
+      <div><dt><code>date</code></dt><dd>日期，YYYYMMDD 格式的字串</dd></div>
+      <div><dt><code>isHoliday</code></dt><dd>當天是否放假，週末和國定假日都算</dd></div>
+      <div><dt><code>isWeekend</code></dt><dd>是否為週六或週日。若為 <code>true</code> 而 <code>isHoliday</code> 為 <code>false</code>，就是補班日</dd></div>
+      <div><dt><code>isSpecialHoliday</code></dt><dd>是否為國定假日或補假，不含一般週末</dd></div>
+      <div><dt><code>name</code>、<code>description</code></dt><dd>官方備註，兩者內容相同，沒有備註時為空字串</dd></div>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <h2>資料來源與授權</h2>
+    <p>資料來源：行政院人事行政總處「<a href="https://data.gov.tw/dataset/14718">中華民國政府行政機關辦公日曆表</a>」，依<a href="https://data.gov.tw/license">政府資料開放授權條款</a>釋出，與 <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant">CC BY 4.0</a> 相容。程式碼採 MIT License。</p>
+    <p>本 API 僅供參考，正式資料請以<a href="https://www.dgpa.gov.tw/">行政院人事行政總處</a>公告為準。<span id="updatedAt"></span></p>
+  </div>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const base = new URL('.', location.href).href;
+const WD = '日一二三四五六';
+const cache = {};
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+async function getJSON(path) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+const getYear = year => (cache[year] ??= getJSON(`${year}/all.json`)
+  .then(data => data.months.flatMap(m => m.holidays))
+  .catch(error => { delete cache[year]; throw error; }));
+
+// 以 UTC 運算日期，避免受使用者時區影響
+const toDate = s => new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6)));
+const toYmd = d => d.toISOString().slice(0, 10).replaceAll('-', '');
+const weekday = s => WD[toDate(s).getUTCDay()];
+const label = s => `${+s.slice(4, 6)} 月 ${+s.slice(6)} 日`;
+const isMakeup = d => d.isWeekend && !d.isHoliday;
+const status = d => d.name || (d.isHoliday ? '週末' : '上班日');
+
+document.querySelectorAll('[data-path]').forEach(n => { n.textContent = base + n.dataset.path; });
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-copy]');
+  if (!btn) return;
+  try {
+    await navigator.clipboard.writeText($(btn.dataset.copy).textContent);
+    btn.textContent = '已複製';
+  } catch {
+    getSelection().selectAllChildren($(btn.dataset.copy));
+    btn.textContent = '請手動複製';
+  }
+  setTimeout(() => { btn.textContent = '複製'; }, 1800);
+});
+
+// 今日日曆紙（台北時間）
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()).replaceAll('-', '');
+
+function fillSheet() {
+  $('tYm').textContent = `${today.slice(0, 4)} 年 ${+today.slice(4, 6)} 月`;
+  $('tWd').textContent = `星期${weekday(today)}`;
+  $('tNum').textContent = +today.slice(6);
+  $('heroUrl').textContent = `${base}${today.slice(0, 4)}/${today.slice(4, 6)}.json`;
+}
+async function showToday(years) {
+  const year = +today.slice(0, 4);
+  if (!years.includes(year)) return;
+  const days = await getYear(year);
+  const day = days.find(d => d.date === today);
+  if (!day) return;
+  $('today').classList.toggle('off', day.isHoliday);
+  document.querySelector('meta[name=theme-color]').content = day.isHoliday ? '#c2182f' : '#0b5c45';
+  $('tNote').textContent = day.isHoliday ? '今天放假' : '今天上班';
+  $('tNext').textContent = day.name;
+
+  // 撕掉昨天那一張
+  const y = new Date(toDate(today) - 864e5);
+  const old = $('pad').firstElementChild.cloneNode(true);
+  old.classList.add('tear');
+  old.ariaHidden = 'true';
+  old.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  old.querySelector('.num').textContent = y.getUTCDate();
+  old.querySelector('.ym').lastElementChild.textContent = `星期${WD[y.getUTCDay()]}`;
+  old.querySelector('.note').textContent = '\u00a0';
+  old.addEventListener('animationend', () => old.remove());
+  $('pad').append(old);
+
+  const isNext = d => d.date > today && d.isSpecialHoliday;
+  const next = days.find(isNext) ?? (years.includes(year + 1) ? (await getYear(year + 1)).find(isNext) : null);
+  if (next) {
+    const n = Math.round((toDate(next.date) - toDate(today)) / 864e5);
+    $('tNext').textContent = `${day.name ? day.name + '，' : ''}再 ${n} 天是 ${label(next.date)}${status(next)}`;
+  }
+}
+
+// 整年月曆
+function pick(btn, day) {
+  document.querySelectorAll('button.d[tabindex="0"]').forEach(b => { b.tabIndex = -1; b.ariaPressed = 'false'; });
+  btn.tabIndex = 0;
+  btn.ariaPressed = 'true';
+  const path = `${day.date.slice(0, 4)}/${day.date.slice(4, 6)}.json`;
+  $('pick').className = `pick${day.isHoliday ? ' off' : ''}`;
+  $('pick').replaceChildren(
+    el('strong', { textContent: status(day) }),
+    `${label(day.date)} 星期${weekday(day.date)}`,
+    el('pre', { textContent: JSON.stringify(day, null, 2) }),
+    el('div', {}, el('a', { href: path, textContent: path }))
+  );
+}
+async function showYear(year) {
+  try {
+    const days = await getYear(year);
+    if (+$('yearSel').value !== year) return; // 使用者已切換到其他年度
+    const buttons = [];
+    const months = Array.from({ length: 12 }, (_, i) => {
+      const mm = String(i + 1).padStart(2, '0');
+      const grid = el('div', { className: 'grid' }, ...[...WD].map(w => el('span', { textContent: w, ariaHidden: 'true' })));
+      days.filter(d => d.date.slice(4, 6) === mm).forEach((day, n) => {
+        const kind = isMakeup(day) ? 'makeup' : day.isSpecialHoliday ? 'special' : day.isHoliday ? 'off' : '';
+        const btn = el('button', { className: `d ${kind}`, textContent: +day.date.slice(6), tabIndex: -1, title: day.name });
+        btn.ariaLabel = `${label(day.date)} 星期${weekday(day.date)} ${status(day)}`;
+        btn.ariaPressed = 'false';
+        if (n === 0) btn.style.gridColumnStart = toDate(day.date).getUTCDay() + 1;
+        btn.onclick = () => pick(btn, day);
+        btn.onkeydown = e => {
+          const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+          const target = step && buttons[buttons.indexOf(btn) + step];
+          if (step) e.preventDefault();
+          if (target) { target.focus(); target.click(); }
+        };
+        buttons.push(btn);
+        grid.append(btn);
+      });
+      return el('div', { className: 'month' },
+        el('h3', {}, `${i + 1} 月`, el('a', { href: `${year}/${mm}.json`, textContent: `${mm}.json` })), grid);
+    });
+    $('months').replaceChildren(...months);
+    const start = Math.max(0, days.findIndex(d => d.date === today));
+    pick(buttons[start], days[start]);
+  } catch {
+    showError(() => showYear(year));
+  }
+}
+function showError(retry) {
+  $('months').replaceChildren(el('p', { className: 'error' }, '月曆資料載入失敗，請確認網路連線。',
+    el('button', { className: 'copy', textContent: '重新載入', onclick: retry })));
+}
+async function init() {
+  try {
+    const index = await getJSON('index.json');
+    const years = [...new Set(index.availableCalendars.map(c => c.year))].sort((a, b) => b - a);
+    $('yearSel').replaceChildren(...years.map(y => el('option', { value: y, textContent: y })));
+    const current = +today.slice(0, 4);
+    $('yearSel').value = years.includes(current) ? current : years[0];
+    $('yearSel').disabled = false;
+    $('yearSel').onchange = () => showYear(+$('yearSel').value);
+    $('updatedAt').textContent = `資料更新於 ${new Date(index.generatedAt).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })}。`;
+    showYear(+$('yearSel').value);
+    showToday(years).catch(() => {});
+  } catch {
+    showError(init);
+  }
+}
+fillSheet();
+init();
+</script>
 </body>
 </html>
