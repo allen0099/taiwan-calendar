@@ -17,6 +17,9 @@ export default [
       '@typescript-eslint': tseslint,
     },
     rules: {
+      // TypeScript 編譯器已檢查，關閉基本規則以免誤判
+      'no-undef': 'off',
+      'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'warn',
       'no-console': 'off',

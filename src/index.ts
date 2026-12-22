@@ -3,6 +3,7 @@ import * as cheerio from 'cheerio';
 import { parse } from 'csv-parse/sync';
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import iconv from 'iconv-lite';
 import type { Holiday, CalendarData, YearlyCalendarData } from './types.js';
 
@@ -26,9 +27,14 @@ function debug(...args: any[]): void {
 const DATA_GOV_DATASET_URL = 'https://data.gov.tw/dataset/14718';
 
 /**
+ * HTTP 請求逾時（毫秒）
+ */
+const REQUEST_TIMEOUT_MS = 30_000;
+
+/**
  * 資料來源資訊
  */
-interface CalendarSource {
+export interface CalendarSource {
   year: number;
   title: string;
   url: string;
@@ -64,6 +70,28 @@ function isRevisedVersion(title: string): boolean {
 }
 
 /**
+ * 每個年度選出一個來源：排除 Google 版，修正版優先，
+ * 多個修正版時取標題日期（例如 "1141020更新"）最新者，沒有日期則取網頁上較後面的
+ */
+export function selectLatestSources(sources: CalendarSource[]): CalendarSource[] {
+  const revisionDate = (s: CalendarSource) => Number(s.title.match(/\d{7}/)?.[0] ?? 0);
+  const byYear = new Map<number, CalendarSource>();
+
+  for (const source of sources) {
+    if (source.isGoogle) continue;
+    const current = byYear.get(source.year);
+    const isNewer =
+      !current ||
+      (source.isRevised !== current.isRevised
+        ? source.isRevised
+        : revisionDate(source) >= revisionDate(current));
+    if (isNewer) byYear.set(source.year, source);
+  }
+
+  return [...byYear.values()].sort((a, b) => b.year - a.year);
+}
+
+/**
  * 從 data.gov.tw 抓取所有可用的行事曆 CSV 連結
  */
 async function fetchCalendarSources(): Promise<CalendarSource[]> {
@@ -71,6 +99,7 @@ async function fetchCalendarSources(): Promise<CalendarSource[]> {
   
   try {
     const response = await axios.get(DATA_GOV_DATASET_URL, {
+      timeout: REQUEST_TIMEOUT_MS,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
       }
@@ -160,6 +189,7 @@ async function fetchCalendarCSV(source: CalendarSource): Promise<string> {
   
   try {
     const response = await axios.get(source.url, {
+      timeout: REQUEST_TIMEOUT_MS,
       responseType: 'arraybuffer', // 改用 arraybuffer 以便處理編碼
       headers: {
         'User-Agent': 'Taiwan-Calendar-Bot/1.0',
@@ -229,7 +259,7 @@ function isWeekendDay(dateStr: string, weekdayStr?: string): boolean {
  * 解析 CSV 內容轉換為 JSON
  * CSV 格式: 西元日期,星期,是否放假,備註
  */
-function parseCSVToJSON(csvContent: string, source: CalendarSource): CalendarData[] {
+export function parseCSVToJSON(csvContent: string, source: CalendarSource): CalendarData[] {
   debug(`Parsing CSV for year ${source.year}`);
   debug(`CSV content length: ${csvContent.length}`);
   debug(`CSV first 500 chars: ${csvContent.substring(0, 500)}`);
@@ -326,6 +356,17 @@ function parseCSVToJSON(csvContent: string, source: CalendarSource): CalendarDat
   monthlyData.forEach((holidays, month) => {
     debug(`  Month ${month}: ${holidays.length} holidays`);
   });
+
+  // 資料不完整（欄位改名、下載到錯誤頁面等）時視為失敗，避免部署殘缺資料
+  const uniqueDates = new Set(
+    [...monthlyData.values()].flat().map(h => h.date).filter(d => d.startsWith(`${source.year}`))
+  );
+  const expectedDays = new Date(source.year, 1, 29).getMonth() === 1 ? 366 : 365;
+  if (uniqueDates.size !== expectedDays || processedCount !== expectedDays) {
+    throw new Error(
+      `${source.title}: 應有 ${expectedDays} 天，實際解析出 ${processedCount} 筆（不重複且屬該年度 ${uniqueDates.size} 天）`
+    );
+  }
 
   // 轉換為 CalendarData 陣列
   const result: CalendarData[] = [];
@@ -456,7 +497,7 @@ async function generateIndex(outputDir: string): Promise<void> {
     }
     
     // 加入整年份資料
-    const yearFile = `${year}.json`;
+    const yearFile = 'all.json';
     const yearFilePath = path.join(yearPath, yearFile);
     try {
       await fs.access(yearFilePath);
@@ -513,14 +554,8 @@ async function main() {
       process.exit(1);
     }
 
-    // 2. 過濾出最新的年度資料（優先使用修正版，避免 Google 版）
-    const latestSources = sources
-      .filter(s => !s.isGoogle) // 排除 Google 專用版
-      .sort((a, b) => {
-        if (a.year !== b.year) return b.year - a.year; // 年份由大到小
-        if (a.isRevised !== b.isRevised) return a.isRevised ? -1 : 1; // 修正版優先
-        return 0;
-      });
+    // 2. 每個年度選出最新的來源（優先使用修正版，避免 Google 版）
+    const latestSources = selectLatestSources(sources);
 
     console.log(`\nProcessing ${latestSources.length} calendar sources...\n`);
 
@@ -529,36 +564,17 @@ async function main() {
     await fs.mkdir(outputDir, { recursive: true });
 
     // 4. 下載並處理每個來源
-    const processedYears = new Set<number>();
-    
+    // 任何年度失敗就中止並回傳非 0，讓 CI 不部署、保留上次的資料
     for (const source of latestSources) {
-      // 只處理每個年份一次（使用最新/修正版）
-      if (processedYears.has(source.year)) {
-        continue;
-      }
+      console.log(`\n📥 Processing: ${source.title}`);
 
-      try {
-        console.log(`\n📥 Processing: ${source.title}`);
-        
-        // 下載 CSV
-        const csvContent = await fetchCalendarCSV(source);
-        
-        // 解析 CSV 並分月儲存
-        const monthlyData = parseCSVToJSON(csvContent, source);
-        
-        // 儲存所有月份
-        await saveAllMonths(monthlyData, outputDir);
-        
-        // 儲存整年份資料
-        await saveYearlyData(monthlyData, outputDir);
-        
-        processedYears.add(source.year);
-        console.log(`✅ Completed: ${source.year}`);
-        
-      } catch (error) {
-        console.error(`❌ Error processing ${source.title}:`, error);
-        // 繼續處理其他來源
-      }
+      const csvContent = await fetchCalendarCSV(source);
+      const monthlyData = parseCSVToJSON(csvContent, source);
+
+      await saveAllMonths(monthlyData, outputDir);
+      await saveYearlyData(monthlyData, outputDir);
+
+      console.log(`✅ Completed: ${source.year}`);
     }
 
     // 5. 產生索引檔案
@@ -568,7 +584,7 @@ async function main() {
     console.log('\n' + '='.repeat(60));
     console.log('✅ Calendar data updated successfully!');
     console.log(`📁 Output directory: ${outputDir}`);
-    console.log(`📊 Processed years: ${Array.from(processedYears).sort((a, b) => b - a).join(', ')}`);
+    console.log(`📊 Processed years: ${latestSources.map(s => s.year).join(', ')}`);
     console.log('='.repeat(60));
     
   } catch (error) {
@@ -577,5 +593,7 @@ async function main() {
   }
 }
 
-// 執行主程式
-main();
+// 直接執行時才跑主程式（測試 import 時不執行）
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

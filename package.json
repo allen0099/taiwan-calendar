@@ -9,7 +9,8 @@
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "fetch": "tsx src/index.ts",
-    "lint": "eslint src --ext .ts",
+    "lint": "eslint src",
+    "test": "tsx --test src/index.test.ts",
     "format": "prettier --write \"src/**/*.ts\""
   },
   "keywords": [
@@ -28,19 +29,19 @@
   },
   "packageManager": "pnpm@10.14.0",
   "dependencies": {
-    "axios": "^1.13.2",
-    "cheerio": "^1.1.2",
-    "csv-parse": "^6.1.0",
-    "iconv-lite": "^0.7.0"
+    "axios": "^1.22.0",
+    "cheerio": "^1.2.0",
+    "csv-parse": "^7.0.3",
+    "iconv-lite": "^0.7.3"
   },
   "devDependencies": {
-    "@types/iconv-lite": "^0.0.1",
-    "@types/node": "^24.10.1",
-    "@typescript-eslint/eslint-plugin": "^8.47.0",
-    "@typescript-eslint/parser": "^8.47.0",
-    "eslint": "^9.39.1",
-    "prettier": "^3.6.2",
-    "tsx": "^4.20.6",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   }
 }
